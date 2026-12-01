@@ -4,6 +4,69 @@ Team: John Romei, James Conte
 
 OM 522 Option 6 flow shop decision tool
 
+## What the tool decides
+
+A production line has eight stages, and every job goes through them in the same order. Jobs
+can't pass each other, so whatever order we start them in at stage 1 is the order they keep all
+the way to the end. This tool picks that order. It's meant for the planner who sets the job
+sequence for the line. Each job has a due date and a weight for how much it matters, and the
+tool tries to keep the weighted lateness low (total weighted tardiness). It also reports how long
+jobs sit waiting between stages, since that's where work piles up on the floor. The planner gives
+it the job, stage, and processing time files and gets back one sequence, with start and finish
+times, that a separate checker has already confirmed is feasible.
+
+## Methods
+
+**Rule to beat: earliest due date (EDD).** Source: the option 6 brief. Jobs go in order of due
+date, ties broken by job id, and each operation starts as early as the job and the stage allow.
+It makes one pass, so it has no stopping rule and no seed. Details are in "Rule to beat (earliest
+due date)" below.
+
+**Researched method: Iterated Greedy.** Source: Ruiz and Stützle (2007), *European Journal of
+Operational Research*. It starts from an NEH-style insertion sequence (Nawaz, Enscore, and Ham
+1983, *Omega*) built in EDD order. Each iteration removes d jobs at random, reinserts each one in
+its best position, runs a local search, and accepts the new sequence if it is better or, with a
+probability that falls as it gets worse, even if it is not. Both papers target makespan; our
+changes for weighted tardiness are in "Iterated Greedy notes" below.
+
+- Stopping rule: exactly 1,000 iterations. A 480 s time limit exists only as a safety cap and
+  has never been reached.
+- Seed: 522, fixed before tuning, so a rerun gives the same decision.json.
+- Defaults: d = 6 jobs removed per iteration, Tp = 0.8 (see "Tuning").
+
+## Results
+
+- Full results report: [results/report.html](results/report.html) (one self-contained page:
+  the decision, the deterministic comparison, both stress tests, and the recommendation).
+  Download it and open it in a browser; GitHub shows only the source.
+- Stress test: see [Stress test](#stress-test) below, with files in `results/stress/` and
+  `results/stress_cv0.4/`.
+
+## Tools used
+
+- **Claude Code** wrote and edited the code and documents under our direction. Its `reviewer`
+  subagent (`.claude/agents/reviewer.md`) reviews code read-only against the brief, the guide,
+  and `CLAUDE.md`, and its `tuner` subagent (`.claude/agents/tuner.md`) helped rank the tuning
+  grid. Subagents report findings; only the main session changes code. The agent's work is
+  logged in `agent_log.md`.
+- **Pixi** manages the environment (`pixi.toml`, `pixi.lock`) and runs every command, so the same
+  `pixi run ...` commands work on Windows and Mac.
+- **numba** compiles the fast schedule evaluator in `src/flowshop/fast_eval.py` that Iterated
+  Greedy uses. It is a general-purpose compiler, not a scheduling solver.
+
+## Changes since the prototype
+
+- **Iterated Greedy defaults.** The first implementation used d = 4 and Tp = 0.4 as placeholders.
+  The tuning grid (36 settings, 5 seeds, development instances only) picked d = 6, Tp = 0.8,
+  1,000 iterations, which tied the best settings within seed noise at half their run time. This
+  lowered development_large from 4276 to 4246. The change was made on October 19, so the
+  prototype plan already uses these defaults. Full reasoning is in "Tuning".
+- **Stress test added.** `pixi run stress` runs both fixed plans through 30 saved scenarios of
+  uncertain processing times on development_medium, at CV 0.2 and (with `--cv 0.4`) at CV 0.4.
+  See [Stress test](#stress-test).
+- **Results report added.** `pixi run report` writes
+  [results/report.html](results/report.html) from the saved comparison and stress results.
+
 ## Commands
 
 - `pixi run solve <input_dir> <output_dir>` writes `decision.json` and `summary.txt`. It runs
@@ -146,3 +209,41 @@ Other Iterated Greedy adaptations and limitations:
 - The time limit is a safety cap only, checked before each iteration. The initial NEH and local search are not covered by it. Iterations, not time, are the stopping rule.
 - Cross-platform reproducibility: acceptance compares a random number to exp(...), and exp can differ in the last digit between Windows and Mac math libraries. A run could take a different path only if a comparison lands exactly on such a value, which is very unlikely. To confirm, run `pixi run solve` on a supplied instance on both machines and compare decision.json.
 - On data with decimal values, the fast evaluator and schedule.py add tardiness in a different job order, so totals can differ in the last digits. Search comparisons use a relative tolerance of 1e-9, and the reported measures always come from schedule.py.
+
+## Rule to beat (earliest due date)
+
+Code: `src/flowshop/rule_to_beat.py`, with timing in `src/flowshop/schedule.py`. Run it with `pixi run solve <input_dir> <output_dir> --method rule`.
+
+This is the baseline from the option 6 brief, coded the way the brief states it. Iterated Greedy has to beat it on the held-out case by more than 0.001 weighted minutes, so we kept it simple on purpose and did not add any improvements of our own.
+
+**Representation.** A solution is one ordered list of job ids. Every stage processes the jobs in that same order (one machine per stage, unlimited waiting space between stages), so the list alone fixes the whole schedule. Start and completion times are computed from it and are never stored separately or rounded.
+
+**Construction.** There are two steps.
+
+1. Sort the jobs by due date, earliest first. When two jobs have the same due date, the one with the smaller job id goes first (plain string order, so J004 comes before J010). The tie-break uses the id, not the row order in `jobs.csv`, and `tests/test_rule_to_beat.py` checks that shuffling the rows gives the same sequence.
+2. Walk through the list and schedule each job stage by stage. An operation starts at whichever is later: the job's completion at the previous stage (or its release time, at stage 1), or the moment the stage finishes the job ahead of it. Completion is start plus processing time.
+
+That's it. No job ever jumps ahead of another, even if a machine sits idle waiting on a job that hasn't been released yet.
+
+**Stopping rule.** None needed. The rule builds one sequence and one schedule in a single pass and stops when the last job is placed at the last stage.
+
+**Randomization and seed.** None. The rule is fully deterministic, so the same input always gives the same decision.json on any machine. It has no seed and no settings to tune.
+
+**Test.** On hand_checkable it gives total weighted tardiness 281, the same value as the worked example in the data package (`test_rule_reproduces_worked_example`). It is small enough (6 jobs, 4 stages) to trace by hand.
+
+**Results** (all checked by the independent checker; run times from `results/comparison.csv`, John's laptop):
+
+| Instance | Jobs x stages | Weighted tardiness | Total waiting | Run time (s) |
+| --- | --- | ---: | ---: | ---: |
+| hand_checkable | 6 x 4 | 281 | 13 | 0.000020 |
+| development_small | 15 x 8 | 1417 | 732 | 0.000070 |
+| development_medium | 45 x 8 | 2371 | 2040 | 0.000215 |
+| development_large | 120 x 8 | 23015 | 7863 | 0.001398 |
+
+**Known limitations.**
+- It only looks at due dates. Weight, processing time and release time play no part in the order. A heavy job due at minute 50 can end up behind a light job due at minute 49 that takes much longer to process, and the weighted tardiness piles up on the heavy job.
+- The order is fixed before anything is scheduled. Once a long job gets ahead of the queue, every job behind it waits at every stage, and the rule has no way of noticing or fixing that. You can see it in the waiting column: 7863 minutes on the large case against 3713 for Iterated Greedy.
+- Release times can leave a machine idle. If the next job in EDD order isn't released yet, stage 1 waits for it even when a later job is already available.
+- The gap gets worse as instances get bigger. On small and medium, Iterated Greedy cuts weighted tardiness by about 98%. On large the cut is about 82% (23015 down to 4246), but the absolute gap is far bigger, because one bad position early in a 120-job sequence delays everything after it on all 8 stages.
+
+In return it runs in about a millisecond or less and anyone can check it with a pencil. That is why it works as a baseline. It is also why it's a poor plan to actually run a shop on when lateness costs differ from job to job.
