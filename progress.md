@@ -24,7 +24,8 @@ Unchanged (see the stress test entry below).
 ### Next steps
 - Recommendation filled in with John's text (word for word); every number is generated from the
   results and each word claim is checked (report stops if one becomes false). 21 of 22 numbers
-  matched John's text; "about 15 seconds" generates as 16 (IG large run time 15.654 s). Decide wording.
+  matched John's text; "about 15 seconds" generates as 16 (IG large run time 15.654 s), and we
+  decided to keep the generated 16.
 - The decision paragraph in the report was drafted by the agent; guide 2.1 wants the README's
   opening paragraph in our own words, so rewrite it there and consider reusing it here.
 

@@ -2,6 +2,25 @@
 
 Mistakes the coding agent made that we caught, newest first.
 
+## 2026-12-01 (commit messages in PowerShell, branches john/stress-test and john/report, Claude Code)
+
+- **Two commits failed, and the agent pushed anyway.** On `john/stress-test` the agent ran
+  `git commit -F -` with a PowerShell here-string, expecting it to arrive on standard input; Windows
+  PowerShell 5.1 passed it as an argument instead, so git treated the whole message as a file name.
+  On `john/report` it used `git commit -m` with a here-string that contained double quotes
+  ("every case", "all 30"); PowerShell 5.1 split the argument at those quotes, so git read parts of
+  the message as file names. Both times the commit failed but the same command went on to
+  `git push`, which pushed the new branch pointing at main's commit, with none of the new work.
+- **How it was caught.** The agent saw the `pathspec ... did not match any file(s)` error and the
+  unchanged `git log` in the output, both times right after the push. Nothing was lost: the staged
+  files were still staged.
+- **Fix.** The first time, the agent recommitted with `-m` and a here-string without double quotes,
+  which only worked by luck, so the problem came back on the next branch. The second time it wrote
+  the message to a text file and ran `git commit -F <file>`, which avoids PowerShell's argument
+  handling entirely, then pushed. Rule from now on: commit messages go in a file (`-F`), and
+  `git log -1` is checked before any push, never in the same command as the commit. The agent saved
+  this as a memory so later sessions follow it.
+
 ## 2026-12-01 (stress test, branch john/stress-test, Claude Code)
 
 The `reviewer` subagent read the first version of `pixi run stress` against guide Section 2.7,
