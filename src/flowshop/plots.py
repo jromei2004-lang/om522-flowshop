@@ -10,6 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import matplotlib
+import numpy as np
 
 matplotlib.use("Agg")  # write files only; no window, same behavior on every machine
 import matplotlib.pyplot as plt  # noqa: E402
@@ -162,6 +163,61 @@ def comparison_bars(rows: list[dict], methods: list[str], instances: list[str]):
                  x=0.01, ha="left", fontsize=10, color=TEXT)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
     return fig, axes
+
+
+def stress_chart(rows: list[dict], methods: list[str], plan_values: dict[str, dict], cv: float = 0.2):
+    """Per-scenario results of the stress test: one panel per measure (each its own
+    axis), one line per method across the scenarios, and a dashed line at the value the
+    plan gives on the exact data. Infeasible scenarios are drawn as hollow markers."""
+    measures = [("total_weighted_tardiness", "Total weighted tardiness"),
+                ("total_waiting", "Total waiting between stages")]
+    fig, axes = plt.subplots(len(measures), 1, figsize=(10, 6.6), facecolor=SURFACE, sharex=True)
+    n = max(r["scenario"] for r in rows)
+    for ax, (key, label) in zip(axes, measures):
+        _style(ax)
+        for k, method in enumerate(methods):
+            color = METHOD_COLORS.get(method, CATEGORICAL[k])
+            pts = sorted((r["scenario"], r[key], r["feasible"]) for r in rows if r["method"] == method)
+            xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+            # Dots only: scenarios are independent draws, so their order is not a trend.
+            ax.scatter(xs, ys, s=34, facecolor=[color if p[2] else SURFACE for p in pts],
+                       edgecolor=color, linewidth=1.5, zorder=4)
+            plan = plan_values[method][key]
+            ax.axhline(plan, color=color, linewidth=1, linestyle=(0, (4, 3)), zorder=2)
+            mean = sum(ys) / len(ys)
+            p90 = float(np.percentile(ys, 90))
+            # Direct label at the right end, in text ink; the dots beside it carry the color.
+            ax.text(n + 0.8, mean, f"{METHOD_LABELS.get(method, method)}\nmean {fmt(round(mean, 1))}, "
+                    f"P90 {fmt(round(p90, 1))}\nplan {fmt(round(plan, 1))}",
+                    va="center", ha="left", fontsize=8, color=TEXT)
+        ax.set_ylim(bottom=0)
+        ax.set_xlim(0.5, n + 0.5)
+        ax.set_ylabel(label, fontsize=8, color=TEXT_SECONDARY)
+        ax.grid(axis="y", color=GRID, linewidth=0.8)
+        ax.set_axisbelow(True)
+    axes[-1].set_xlabel("Scenario", color=TEXT_SECONDARY, fontsize=9)
+    axes[-1].set_xticks(range(1, n + 1))
+    from matplotlib.lines import Line2D
+    handles = [Line2D([], [], color=METHOD_COLORS.get(m, CATEGORICAL[k]), linewidth=0, marker="o",
+                      markersize=5, label=METHOD_LABELS.get(m, m)) for k, m in enumerate(methods)]
+    handles.append(Line2D([], [], color=TEXT_SECONDARY, linewidth=1, linestyle=(0, (4, 3)),
+                          label="Plan's value on the exact data"))
+    fig.legend(handles=handles, loc="upper left", ncol=len(handles), frameon=False, fontsize=8,
+               labelcolor=TEXT, bbox_to_anchor=(0.01, 0.925))
+    fig.suptitle(f"Fixed plans on development_medium under {n} processing-time scenarios "
+                 f"(lognormal factor, mean 1, CV {cv:g})\n"
+                 "One dot per scenario; measures recomputed by the checker; each panel has its own scale",
+                 x=0.01, ha="left", fontsize=10, color=TEXT)
+    fig.tight_layout(rect=(0, 0, 0.83, 0.915))
+    return fig, axes
+
+
+def save_stress(rows: list[dict], methods: list[str], plan_values: dict[str, dict], path: Path,
+                cv: float = 0.2) -> None:
+    fig, _ = stress_chart(rows, methods, plan_values, cv)
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150, facecolor=SURFACE)
+    plt.close(fig)
 
 
 def save_comparison_bars(rows: list[dict], methods: list[str], instances: list[str], path: Path) -> None:
