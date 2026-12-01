@@ -2,6 +2,32 @@
 
 Newest entry first. See "Session handoff" in CLAUDE.md for when to update this file.
 
+## 2026-12-01 (results report)
+
+### What changed
+- Branch `john/report` (from main after PR #9, stress test, merged). Deleted nothing.
+- New `pixi run report` (`src/flowshop/report.py`): reads `results/comparison.csv`,
+  `results/figures/comparison_bars.png`, `results/stress/`, and `results/stress_cv0.4/` and writes
+  one self-contained `results/report.html` (inline CSS, the three existing PNGs embedded as
+  base64, no internet, no timestamp so the same results give the same file). Sections: decision,
+  deterministic comparison with a size paragraph whose wording is chosen from the data, stress
+  test at both CVs, and John and James's recommendation.
+- Every number in the report is read from the results files; a test edits copies of the files
+  and checks that the report follows them.
+
+### Test results
+`pixi run test`: 159 passed (12 in tests/test_report.py). Reviewer subagent findings fixed (typed-in count, false run-time claim, rule time limit, stress-plan cross-check, BOM, absolute paths, brittle tests).
+
+### Current best scores
+Unchanged (see the stress test entry below).
+
+### Next steps
+- Recommendation filled in with John's text (word for word); every number is generated from the
+  results and each word claim is checked (report stops if one becomes false). 21 of 22 numbers
+  matched John's text; "about 15 seconds" generates as 16 (IG large run time 15.654 s). Decide wording.
+- The decision paragraph in the report was drafted by the agent; guide 2.1 wants the README's
+  opening paragraph in our own words, so rewrite it there and consider reusing it here.
+
 ## 2026-12-01 (stress test)
 
 ### What changed

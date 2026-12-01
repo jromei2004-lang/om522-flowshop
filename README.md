@@ -22,6 +22,10 @@ OM 522 Option 6 flow shop decision tool
   "Stress test" below) and writes everything to `results/stress/`. `--cv 0.4` runs it at another
   coefficient of variation and writes to `results/stress_cv0.4/` instead. Saved scenarios are
   verified and reused; `--regenerate` redraws them from the seed.
+- `pixi run report` writes `results/report.html`, one self-contained page (no internet needed)
+  with the decision, the deterministic comparison, both stress tests, and the recommendation.
+  Every number is read from `results/comparison.csv`, `results/stress/`, and
+  `results/stress_cv0.4/`, so rerun it after `pixi run compare` or `pixi run stress`.
 - `pixi run test` runs all tests.
 - `pixi run tune` runs the Iterated Greedy tuning grid on the development instances and
   writes `results/tuning.csv`. It is resumable: finished runs are skipped.
