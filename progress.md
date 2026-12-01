@@ -2,6 +2,44 @@
 
 Newest entry first. See "Session handoff" in CLAUDE.md for when to update this file.
 
+## 2026-12-01 (stress test)
+
+### What changed
+- Branch `john/stress-test` (from main after PR #8).
+- New `pixi run stress` (`src/flowshop/stress.py`), guide Section 2.7: processing times x
+  independent lognormal factor (mean 1, CV 0.2), 30 scenarios from seed 52206, saved to
+  `results/stress/scenarios/` before any method runs. Each scenario is a full copy of
+  development_medium; realized times at full precision; scenario schema.json declares
+  processing_time as `number`. Both plans (rule, IG default) come from `pixi run solve`, are
+  executed with the brief's fixed-plan rule, and every executed schedule is checked with
+  `pixi run check --report`. Outputs: `stress_per_scenario.csv`, `stress_summary.csv`,
+  `stress_per_scenario.png`. `executed/` is gitignored (regenerated, about 6 MB); plans,
+  scenarios, CSVs, and plots are committed.
+- `--cv` option (default 0.2; other values write to `results/stress_cv<CV>/`) and
+  `--regenerate`. Saved scenarios are SHA-256 verified and reused instead of redrawn.
+- Reviewer subagent findings fixed (details in agent_log.md). Deleted the old untracked
+  `out_large/` test-run folder.
+- `plots.py`: new `stress_chart` / `save_stress`. README: Stress test section with both tables.
+- Reruns gave byte-identical scenarios and results. Run time about 37 s per CV.
+
+### Test results
+`pixi run test`: 147 passed (10 in tests/test_stress.py).
+
+### Current best scores
+Deterministic unchanged: hand_checkable 233, small 21, medium 58, large 4246.
+Stress (medium, 30 scenarios): rule TWT mean 3277.0 / P90 4371.9, waiting mean 2375.5 / P90
+2764.5; IG TWT mean 271.4 / P90 400.3, waiting mean 1279.2 / P90 1429.4. 0 infeasible for both.
+IG better on both measures in 30 of 30 scenarios.
+CV 0.4: rule TWT mean 5370.9 / P90 8103.3, waiting 3107.2 / 3853.7; IG TWT mean 1482.0 / P90
+2546.3, waiting 2208.8 / 2777.6. IG still better in 30 of 30, but its edge in mean TWT drops
+from 92% to 72%.
+
+### Next steps
+- James: pull, run `pixi run stress` (no `--regenerate`) on the Mac; it should report "Reused
+  saved (SHA-256 verified)" and give the same summary numbers.
+- Write the recommendation (guide Section 2.8). The CV 0.4 run supplies the "condition under
+  which it would change" discussion: IG's edge shrinks as variability grows.
+
 ## 2026-10-20 (prototype plan, guide revised October 14)
 
 ### What changed

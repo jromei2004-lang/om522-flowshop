@@ -2,6 +2,43 @@
 
 Mistakes the coding agent made that we caught, newest first.
 
+## 2026-12-01 (stress test, branch john/stress-test, Claude Code)
+
+The `reviewer` subagent read the first version of `pixi run stress` against guide Section 2.7,
+the brief, and CLAUDE.md. None of its findings changed the reported numbers, but these were
+real problems in the agent's code:
+
+- **Infeasible scenarios were handled three different ways.** `summarize` dropped them from the
+  mean and P90, the plot label included them, and an incomplete schedule (checker report with
+  `diagnostic_measures: null`) would have crashed the run. All 30 scenarios were feasible, so
+  nothing showed it. Fixed: one rule, statistics across all scenarios (the guide's wording) with
+  the infeasible count beside them, infeasible dots drawn hollow, and an incomplete schedule
+  stops the run as an executor bug. A test now covers a summary with one infeasible row.
+- **Every run deleted and redrew the saved scenarios.** numpy's lognormal uses the platform's
+  exp(), which can differ in the last digit between Windows and Mac, so James's run could have
+  rewritten the committed scenario files. Fixed: `manifest.json` stores a SHA-256 of every
+  scenario file, later runs verify and reuse the saved files, and only `--regenerate` redraws.
+  Regenerating gave byte-identical CSVs (90 of 90).
+- **The two plans behind the results were gitignored**, so nobody could trace the README table to
+  the sequences. Fixed: `results/stress*/plans/` is committed (only `summary.txt`, whose runtime
+  changes every run, is ignored).
+- **Nothing independent checked "as early as allowed".** The checker confirms feasibility only,
+  and the executor reuses method-side `build_schedule`. Fixed: a new test rebuilds every
+  earliest start from the checker's own reading of a scenario and compares it exactly. The
+  README sentence that overstated what the checker checks was corrected.
+- **Smaller ones:** JSON files were written with CRLF on Windows (now LF), the checker's exit
+  code was not compared with its report (now it is), the end-to-end test relied on the current
+  directory (now passes `--data-dir`), and "original data untouched" compared parsed values
+  instead of bytes (now bytes).
+
+Also caught by the agent itself in this session, before review:
+- A PowerShell multi-line text replacement in `plots.py` silently did nothing because the file
+  has CRLF line endings. Caught by searching the file for the new text; redone with the Edit tool.
+- The first plot joined the scenarios with lines, which suggests a trend over scenario number
+  although scenarios are independent draws. Caught by looking at the rendered PNG; now dots only.
+- The first hash design would have broken on a Windows checkout, where git (`* text=auto`) can
+  turn LF into CRLF. Hashes now normalize line endings first, and a test covers it.
+
 ## 2026-10-19 (tuning, branch john/tuned-defaults, Claude Code)
 
 - **Runtime estimate for the grid was about 3x too low.** Before building `pixi run tune`

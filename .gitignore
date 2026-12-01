@@ -221,3 +221,8 @@ __marimo__/
 
 # Per-run outputs from pixi run compare (regenerated; comparison.csv and figures are kept)
 results/runs/
+
+# pixi run stress: executed schedules are regenerated (about 6 MB per run) and not kept.
+# Plans (decision.json, check_report.json) are kept; summary.txt only adds a runtime that changes every run.
+results/stress*/executed/
+results/stress*/plans/*/summary.txt

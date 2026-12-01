@@ -1,0 +1,9 @@
+{
+  "scenario": 18,
+  "source_instance": "development_medium",
+  "seed": 52206,
+  "uncertain_input": "processing_time",
+  "factor": "independent lognormal, mean 1, CV 0.2",
+  "mu": -0.019610356576640665,
+  "sigma": 0.1980422004353651
+}
